@@ -17,11 +17,9 @@ const ORDER = [
 export default function Sources({ onBack }) {
   return (
     <>
-      <div className="row" style={{ marginBottom: '.9rem' }}>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onBack}>
-          &larr; All cases
-        </button>
-      </div>
+      <button type="button" className="back" onClick={onBack}>
+        <span aria-hidden="true">&larr;</span> Home
+      </button>
       <div className="hero">
         <h1>The rules, and where each one was read</h1>
         <p>

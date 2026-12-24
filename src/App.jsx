@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import CaseList from './components/CaseList.jsx'
-import CaseView from './components/CaseView.jsx'
 import Intake from './components/Intake.jsx'
+import Result from './components/Result.jsx'
+import Letter from './components/Letter.jsx'
+import Saved from './components/Saved.jsx'
 import Sources from './components/Sources.jsx'
 import { DISCLAIMER } from './engine/rules.js'
 import { sampleCases } from './engine/samples.js'
@@ -13,22 +14,26 @@ function loadCases() {
     const raw = localStorage.getItem(STORE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length) return parsed
+      if (Array.isArray(parsed)) return parsed
     }
   } catch (e) {
-    /* storage blocked: fall through to samples */
+    /* storage blocked: the session still works, it just will not persist */
   }
-  return sampleCases()
+  return []
 }
 
 function parseHash() {
   const h = window.location.hash.replace(/^#\/?/, '')
   const parts = h.split('/').filter(Boolean)
-  if (!parts.length) return { view: 'cases' }
-  if (parts[0] === 'new') return { view: 'new' }
+  if (!parts.length) return { view: 'start' }
+  if (parts[0] === 'saved') return { view: 'saved' }
   if (parts[0] === 'sources') return { view: 'sources' }
-  if (parts[0] === 'case' && parts[1]) return { view: 'case', id: parts[1], tab: parts[2] || 'route' }
-  return { view: 'cases' }
+  if (parts[0] === 'case' && parts[1]) {
+    if (parts[2] === 'letter') return { view: 'letter', id: parts[1] }
+    if (parts[2] === 'edit') return { view: 'edit', id: parts[1] }
+    return { view: 'result', id: parts[1] }
+  }
+  return { view: 'start' }
 }
 
 export default function App() {
@@ -45,7 +50,7 @@ export default function App() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(cases))
     } catch (e) {
-      /* private mode: the session still works, it just will not persist */
+      /* private mode */
     }
   }, [cases])
 
@@ -55,7 +60,7 @@ export default function App() {
   }, [])
 
   const current = useMemo(
-    () => (route.view === 'case' ? cases.find((c) => c.id === route.id) : null),
+    () => (route.id ? cases.find((c) => c.id === route.id) : null),
     [route, cases]
   )
 
@@ -73,8 +78,8 @@ export default function App() {
           ? {
               ...c,
               progress: {
-                steps: { ...(c.progress?.steps || {}), ...(patch.steps || {}) },
-                checklist: { ...(c.progress?.checklist || {}), ...(patch.checklist || {}) },
+                steps: { ...((c.progress && c.progress.steps) || {}), ...(patch.steps || {}) },
+                checklist: { ...((c.progress && c.progress.checklist) || {}), ...(patch.checklist || {}) },
               },
             }
           : c
@@ -84,102 +89,124 @@ export default function App() {
 
   function deleteCase(id) {
     setCases((list) => list.filter((c) => c.id !== id))
-    go('#/cases')
+    go('#/saved')
   }
 
   function createCase(facts) {
     const id = 'c' + Date.now().toString(36)
-    const label = facts.label || facts.story?.slice(0, 60) || 'New case'
     const next = {
       id,
       sample: false,
-      label: label.length > 60 ? label.slice(0, 57) + '...' : label,
+      label: facts.label,
       createdAt: new Date().toISOString(),
       progress: { steps: {}, checklist: {} },
       facts,
     }
     saveCase(next)
-    go(`#/case/${id}/route`)
+    go(`#/case/${id}`)
   }
+
+  function editCase(facts) {
+    if (!current) return
+    saveCase({ ...current, facts, label: facts.label || current.label })
+    go(`#/case/${current.id}`)
+  }
+
+  function seedSamples() {
+    const seeded = sampleCases().map((c) => ({ ...c, id: c.id + '-' + Date.now().toString(36) }))
+    setCases((list) => [...seeded, ...list])
+    go('#/saved')
+  }
+
+  const notFound = (
+    <div className="screen">
+      <h1 className="q-title">That case is not on this device</h1>
+      <p className="q-help">It may have been deleted, or saved in a different browser.</p>
+      <button type="button" className="btn btn-primary btn-block" onClick={() => go('#/')}>
+        Start again
+      </button>
+    </div>
+  )
 
   return (
     <div className="app">
       <a className="skip" href="#main">
         Skip to content
       </a>
+
       <header className="topbar">
         <div className="topbar-inner">
-          <a className="wordmark" href="#/cases">
-            <span className="mark" aria-hidden="true">
-              RC
-            </span>
-            <span>
-              Recovery Copilot
-              <small>Fraud recovery routes for India</small>
-            </span>
+          <a className="wordmark" href="#/">
+            Recovery Copilot
           </a>
-          <nav className="nav" aria-label="Main">
-            <button
-              type="button"
-              onClick={() => go('#/cases')}
-              aria-current={route.view === 'cases' || route.view === 'case' ? 'page' : undefined}
-            >
-              Cases
-            </button>
-            <button type="button" onClick={() => go('#/new')} aria-current={route.view === 'new' ? 'page' : undefined}>
-              New case
-            </button>
-            <button
-              type="button"
-              onClick={() => go('#/sources')}
-              aria-current={route.view === 'sources' ? 'page' : undefined}
-            >
-              Sources
-            </button>
-          </nav>
+          {route.view !== 'saved' && cases.length > 0 && (
+            <a className="toplink" href="#/saved">
+              Saved ({cases.length})
+            </a>
+          )}
+          {route.view === 'saved' && (
+            <a className="toplink" href="#/">
+              Home
+            </a>
+          )}
         </div>
       </header>
 
       <main className="shell" id="main">
-        {route.view === 'cases' && (
-          <CaseList cases={cases} onOpen={(id) => go(`#/case/${id}/route`)} onNew={() => go('#/new')} />
+        {route.view === 'start' && (
+          <Intake onSave={createCase} onCancel={() => go('#/')} />
         )}
-        {route.view === 'new' && <Intake onSave={createCase} onCancel={() => go('#/cases')} />}
-        {route.view === 'case' &&
+        {route.view === 'result' &&
           (current ? (
-            <CaseView
+            <Result
               key={current.id}
               item={current}
-              tab={route.tab}
-              onTab={(tab) => go(`#/case/${current.id}/${tab}`)}
-              onBack={() => go('#/cases')}
-              onDelete={() => deleteCase(current.id)}
               onProgress={(patch) => updateProgress(current.id, patch)}
-              onEdit={() => go(`#/case/${current.id}/facts`)}
-              onSaveFacts={(facts) => saveCase({ ...current, facts, label: facts.label || current.label })}
+              onOpenLetter={() => go(`#/case/${current.id}/letter`)}
+              onEdit={() => go(`#/case/${current.id}/edit`)}
+              onDelete={() => deleteCase(current.id)}
             />
           ) : (
-            <div className="card">
-              <h2>Case not found</h2>
-              <p className="muted">It may have been deleted from this browser.</p>
-              <button className="btn" type="button" onClick={() => go('#/cases')}>
-                Back to cases
-              </button>
-            </div>
+            notFound
           ))}
-        {route.view === 'sources' && <Sources onBack={() => go('#/cases')} />}
+        {route.view === 'letter' &&
+          (current ? (
+            <Letter
+              item={current}
+              onSaveFacts={(facts) => saveCase({ ...current, facts })}
+              onBack={() => go(`#/case/${current.id}`)}
+            />
+          ) : (
+            notFound
+          ))}
+        {route.view === 'edit' &&
+          (current ? (
+            <Intake
+              initial={current.facts}
+              onSave={editCase}
+              onCancel={() => go(`#/case/${current.id}`)}
+            />
+          ) : (
+            notFound
+          ))}
+        {route.view === 'saved' && (
+          <Saved
+            cases={cases}
+            onOpen={(id) => go(`#/case/${id}`)}
+            onNew={() => go('#/')}
+            onSeed={seedSamples}
+          />
+        )}
+        {route.view === 'sources' && <Sources onBack={() => go('#/')} />}
       </main>
 
       <footer className="footer">
-        <div className="footer-inner">
-          <div>
-            <strong>Not legal advice.</strong> {DISCLAIMER}
-          </div>
-          <div>
-            Rules read from Reserve Bank of India, NPCI, MCA and NCRP documents on 24 December 2026. Every rule used is listed
-            on the <a href="#/sources">Sources</a> page with its circular number and a link.
-          </div>
-        </div>
+        <p className="fine">{DISCLAIMER}</p>
+        <p className="fine">
+          Nothing you enter leaves this device. Rules read from Reserve Bank of India, NPCI, MHA and Consumer Affairs documents
+          on 24 December 2026.{' '}
+          <a href="#/sources">Where these rules come from</a>.
+        </p>
       </footer>
     </div>
   )

@@ -5,43 +5,43 @@
 export const SITUATIONS = [
   {
     id: 'money-moved',
-    label: 'Money left my account and I did not authorise it',
-    sub: 'No OTP was shared and no payment was approved by me.',
+    label: 'Money went out that I did not send',
+    sub: 'I did not pay, and I did not share any PIN or code.',
   },
   {
     id: 'tricked',
-    label: 'I approved it, or shared an OTP/PIN, because someone tricked me',
-    sub: 'A caller, message, fake link, fake QR, or an app I was told to install.',
+    label: 'Someone tricked me into sending money',
+    sub: 'A call, a message, a fake link, or a QR code.',
   },
   {
     id: 'not-delivered',
-    label: 'I paid a merchant and got nothing',
-    sub: 'No delivery, no service, or a seller who stopped replying.',
+    label: 'I paid and got nothing',
+    sub: 'The seller did not deliver, or stopped replying.',
   },
   {
     id: 'duplicate',
-    label: 'I was charged twice for one thing',
-    sub: 'Same order or same payment debited more than once.',
+    label: 'I was charged twice',
+    sub: 'One payment was taken two times.',
   },
   {
     id: 'wrong-recipient',
-    label: 'I sent it to the wrong person or account myself',
-    sub: 'A typo in the UPI ID or account number.',
+    label: 'I sent it to the wrong person',
+    sub: 'A wrong number, or a typo in the UPI ID.',
   },
   {
     id: 'failed-debited',
-    label: 'The payment failed but the money still left',
-    sub: 'Recharge, bill, transfer or ATM that did not complete.',
+    label: 'A payment failed but my money left',
+    sub: 'The payment did not go through and the money was still taken.',
   },
 ]
 
 export const INSTRUMENTS = [
-  { id: 'upi', label: 'UPI', sub: 'Any UPI app' },
-  { id: 'card', label: 'Debit or credit card', sub: 'Online or at a shop' },
-  { id: 'netbanking', label: 'Net banking', sub: 'Bank website transfer' },
-  { id: 'atm', label: 'ATM', sub: 'Cash not dispensed' },
-  { id: 'wallet', label: 'Wallet or prepaid', sub: 'Prepaid instrument' },
-  { id: 'unknown', label: 'Not sure', sub: 'We will ask the bank to confirm the channel' },
+  { id: 'upi', label: 'A UPI app', sub: 'PhonePe, Google Pay, Paytm, or any UPI app' },
+  { id: 'card', label: 'A debit or credit card', sub: 'Online, or in a shop' },
+  { id: 'netbanking', label: 'My bank website or app', sub: 'A transfer made from net banking' },
+  { id: 'atm', label: 'A cash machine (ATM)', sub: 'Cash that did not come out' },
+  { id: 'wallet', label: 'A wallet or prepaid card', sub: 'Wallet balance or a prepaid card' },
+  { id: 'unknown', label: 'I am not sure', sub: 'Your bank can tell you when you call' },
 ]
 
 export const ACCOUNT_TYPES = [
@@ -162,4 +162,45 @@ export function classify(facts) {
   const confidence = conflict ? 'check' : facts.situation && facts.instrument && facts.instrument !== 'unknown' ? 'high' : 'medium'
 
   return { code, ...CASE_TYPES[code], reasons, conflict, confidence }
+}
+
+// Reading a spoken sentence back into one of the six options. This never
+// decides anything on its own: the screen shows the match and the person
+// confirms it with one tap.
+const SPOKEN_HINTS = [
+  {
+    id: 'wrong-recipient',
+    re: /wrong (number|person|account|upi|id)|by mistake|typo|mistakenly|instead of (him|her|them|the)|sent it to the wrong/i,
+  },
+  {
+    id: 'duplicate',
+    re: /twice|two times|double|duplicate|charged again|debited again|two debits|again and again/i,
+  },
+  {
+    id: 'failed-debited',
+    re: /failed|declined|did not go through|didn.t go through|timed out|not completed|recharge fail|money still (left|gone)|deducted but/i,
+  },
+  {
+    id: 'not-delivered',
+    re: /not deliver|never (came|arrived|received)|did not (deliver|send|arrive)|no delivery|stopped (replying|responding)|seller|shop|order|refund|product/i,
+  },
+  {
+    id: 'tricked',
+    re: /trick|scam|fraud|otp|pin|cvv|password|caller|called me|phone call|screen shar|anydesk|teamviewer|remote|fake|link|qr code|whatsapp|telegram|instagram|told me|promised|invest|job|lottery|refund me/i,
+  },
+  {
+    id: 'money-moved',
+    re: /did not (send|pay|make|approve|authorise|authorize)|never (sent|paid|made)|not mine|without my|unauthori|unknown|i don.t know|no idea|don.t recognize/i,
+  },
+]
+
+export function guessSituation(text) {
+  const t = String(text || '')
+  if (!t.trim()) return null
+  let best = null
+  for (const h of SPOKEN_HINTS) {
+    const hits = (t.match(new RegExp(h.re.source, 'gi')) || []).length
+    if (hits && (!best || hits > best.hits)) best = { id: h.id, hits }
+  }
+  return best ? best.id : null
 }

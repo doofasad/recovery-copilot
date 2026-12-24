@@ -17,6 +17,11 @@ export function iso(d) {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
+export function fmtShort(d) {
+  if (!d) return ''
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}`
+}
+
 export function fmt(d) {
   if (!d) return '\u2014'
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`

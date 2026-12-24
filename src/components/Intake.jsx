@@ -1,331 +1,403 @@
 import { useMemo, useState } from 'react'
-import { ACCOUNT_TYPES, CASE_TYPES, INSTRUMENTS, SITUATIONS, classify } from '../engine/classify.js'
-import { addDays, addWorkingDays, fmt, iso, toDate, today } from '../engine/dates.js'
-import { regimeFor } from '../engine/plan.js'
+import { INSTRUMENTS, SITUATIONS, classify, guessSituation } from '../engine/classify.js'
+import { addDays, fmtShort, inr, iso, toDate, today } from '../engine/dates.js'
+import { useSpeech } from '../lib/useSpeech.js'
+import Mic from './Mic.jsx'
 
-const EMPTY = {
-  name: '',
-  story: '',
-  sms: '',
-  situation: '',
-  instrument: '',
-  txnDate: iso(today()),
-  alertDate: '',
-  amount: '',
-  reportedToBank: 'not-yet',
-  reportDate: '',
-  complaintNo: '',
-  ncrpAck: '',
-  bankName: '',
-  merchant: '',
-  utr: '',
-  accountNo: '',
-  mobile: '',
-  accountType: 'sb',
+// The whole intake is taps. The only thing typed is the amount, and even that
+// is a big number pad. Voice is offered on the one screen where words help.
+
+const TOTAL = 6
+
+const QUICK_WHEN = [
+  { days: 0, label: 'Today' },
+  { days: 1, label: 'Yesterday' },
+  { days: 3, label: 'A few days ago' },
+  { days: 7, label: 'Last week' },
+]
+
+const NUMBERS = { what: 1, how: 2, amount: 3, when: 4, alert: 5, alertWhen: 5, told: 6, reportWhen: 6 }
+
+function stepList(f) {
+  const s = ['what', 'how', 'amount', 'when', 'alert']
+  if (f.alert === 'yes') s.push('alertWhen')
+  s.push('told')
+  if (f.told === 'yes') s.push('reportWhen')
+  return s
 }
 
-export default function Intake({ onSave, onCancel, initial }) {
-  const [f, setF] = useState(() => ({ ...EMPTY, ...(initial || {}) }))
-  const [errors, setErrors] = useState({})
-  const [touched, setTouched] = useState(false)
-
-  const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }))
-
-  const preview = useMemo(() => {
-    if (!f.situation || !f.txnDate) return null
-    const facts = { ...f, amount: Number(f.amount) || 0 }
-    const c = classify(facts)
-    const regime = regimeFor(f.txnDate)
-    const txn = toDate(f.txnDate)
-    const basis = f.alertDate ? toDate(f.alertDate) : txn
-    const window = regime === '2026' ? addDays(txn, 5) : addWorkingDays(basis, 3)
-    return { c, regime, window, assumed: !f.alertDate }
-  }, [f])
-
-  function submit(e) {
-    e.preventDefault()
-    const next = {}
-    if (!f.situation) next.situation = 'Choose what happened. This is what picks the route.'
-    if (!f.txnDate) next.txnDate = 'The transaction date starts most of the clocks.'
-    if (!f.amount || Number(f.amount) <= 0) next.amount = 'Enter the amount that was taken.'
-    if (f.reportedToBank === 'yes' && !f.reportDate) next.reportDate = 'When did the bank register the complaint?'
-    setErrors(next)
-    setTouched(true)
-    if (Object.keys(next).length) {
-      const first = document.querySelector('[aria-invalid="true"]')
-      if (first) first.focus()
-      return
-    }
-    const facts = {
-      ...f,
-      amount: Number(f.amount),
-      classification: classify({ ...f, amount: Number(f.amount) }).code,
-      label: f.label || labelFor(f),
-    }
-    onSave(facts)
+function fromInitial(initial) {
+  if (!initial) return { situation: '', instrument: '', amount: '', txnDate: '', alert: '', alertDate: '', told: '', reportDate: '' }
+  return {
+    situation: initial.situation || '',
+    instrument: initial.instrument || '',
+    amount: initial.amount ? String(initial.amount) : '',
+    txnDate: initial.txnDate || '',
+    alert: initial.alertDate ? 'yes' : '',
+    alertDate: initial.alertDate || '',
+    told: initial.reportedToBank === 'yes' ? 'yes' : '',
+    reportDate: initial.reportDate || '',
   }
+}
 
+function Opt({ title, sub, selected, onClick, big }) {
   return (
-    <div className="split">
-      <div>
-        <div className="hero" style={{ marginBottom: '1rem' }}>
-          <span className="eyebrow">{initial ? 'Edit case' : 'New case'}</span>
-          <h1 style={{ marginTop: '.3rem' }}>{initial ? 'Correct the facts' : 'What happened?'}</h1>
-          <p>
-            Plain words are enough. The more precise you are about dates, the more precise the deadlines. Anything you leave
-            blank stays blank and is shown as a gap rather than guessed.
-          </p>
-        </div>
-
-        <form onSubmit={submit} noValidate>
-          <div className="card">
-            <label className="field">
-              <span className="label-text">Tell it in your own words</span>
-              <textarea
-                value={f.story}
-                onChange={set('story')}
-                placeholder="On Tuesday 18,500 left my account by UPI. I did not approve it and I got the SMS at 9:14."
-                rows={4}
-              />
-              <span className="hint">What happened, when you found out, and what you have done so far.</span>
-            </label>
-
-            <label className="field">
-              <span className="label-text">Bank SMS or statement line (optional)</span>
-              <textarea
-                value={f.sms}
-                onChange={set('sms')}
-                placeholder="Rs.18,500.00 debited from A/c XX4471 on 15-12-26 to VPA ... (UPI Ref ...)"
-                rows={2}
-              />
-              <span className="hint">Paste it as it is. The app reads the reference number from it when you fill the letter.</span>
-            </label>
-          </div>
-
-          <div className="card">
-            <div className="card-head">
-              <div>
-                <span className="eyebrow">Step 1</span>
-                <h2 style={{ marginTop: '.15rem' }}>Which one is closest?</h2>
-              </div>
-            </div>
-            <div className="choice-set" role="radiogroup" aria-label="What happened">
-              {SITUATIONS.map((s) => (
-                <label key={s.id} className={`choice ${f.situation === s.id ? 'sel' : ''}`}>
-                  <input
-                    type="radio"
-                    name="situation"
-                    value={s.id}
-                    checked={f.situation === s.id}
-                    onChange={set('situation')}
-                    aria-invalid={touched && !!errors.situation}
-                  />
-                  <span>
-                    {s.label}
-                    <span className="choice-sub">{s.sub}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-            {errors.situation && <p className="small" style={{ color: 'var(--danger)' }}>{errors.situation}</p>}
-
-            <label className="field">
-              <span className="label-text">How did the money leave?</span>
-              <select value={f.instrument} onChange={set('instrument')}>
-                <option value="">Choose the channel</option>
-                {INSTRUMENTS.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.label}
-                  </option>
-                ))}
-              </select>
-              <span className="hint">UPI and cards have chargeback rights. Other channels usually only have the bank complaint.</span>
-            </label>
-          </div>
-
-          <div className="card">
-            <div className="card-head">
-              <div>
-                <span className="eyebrow">Step 2</span>
-                <h2 style={{ marginTop: '.15rem' }}>The facts the rules turn on</h2>
-              </div>
-            </div>
-            <div className="grid-2">
-              <label className="field">
-                <span className="label-text">Amount debited</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min="1"
-                  value={f.amount}
-                  onChange={set('amount')}
-                  placeholder="18500"
-                  aria-invalid={touched && !!errors.amount}
-                />
-                {errors.amount && <span className="hint" style={{ color: 'var(--danger)' }}>{errors.amount}</span>}
-              </label>
-              <label className="field">
-                <span className="label-text">Date of the transaction</span>
-                <input type="date" value={f.txnDate} onChange={set('txnDate')} max={iso(today())} aria-invalid={touched && !!errors.txnDate} />
-                {errors.txnDate && <span className="hint" style={{ color: 'var(--danger)' }}>{errors.txnDate}</span>}
-              </label>
-            </div>
-            <label className="field">
-              <span className="label-text">When did the bank&apos;s alert for it arrive? (optional)</span>
-              <input type="date" value={f.alertDate} onChange={set('alertDate')} max={iso(today())} />
-              <span className="hint">
-                This matters: until 31 December 2026 the three-working-day clock runs from the bank&apos;s alert, not from the
-                transaction. Leave it blank and the app counts from the transaction and says so.
-              </span>
-            </label>
-
-            <label className="field">
-              <span className="label-text">Account type</span>
-              <select value={f.accountType} onChange={set('accountType')}>
-                {ACCOUNT_TYPES.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.label}
-                  </option>
-                ))}
-              </select>
-              <span className="hint">Used only for the liability cap that applies to a late report.</span>
-            </label>
-          </div>
-
-          <div className="card">
-            <div className="card-head">
-              <div>
-                <span className="eyebrow">Step 3</span>
-                <h2 style={{ marginTop: '.15rem' }}>Have you told the bank yet?</h2>
-              </div>
-            </div>
-            <div className="choice-set" role="radiogroup" aria-label="Reported to the bank">
-              <label className={`choice ${f.reportedToBank === 'yes' ? 'sel' : ''}`}>
-                <input type="radio" name="reported" checked={f.reportedToBank === 'yes'} onChange={() => setF((s) => ({ ...s, reportedToBank: 'yes' }))} />
-                <span>Yes, I have a complaint number</span>
-              </label>
-              <label className={`choice ${f.reportedToBank === 'not-yet' ? 'sel' : ''}`}>
-                <input type="radio" name="reported" checked={f.reportedToBank === 'not-yet'} onChange={() => setF((s) => ({ ...s, reportedToBank: 'not-yet' }))} />
-                <span>
-                  Not yet
-                  <span className="choice-sub">The app will put the complaint first on the list.</span>
-                </span>
-              </label>
-            </div>
-            {f.reportedToBank === 'yes' && (
-              <div className="grid-2">
-                <label className="field">
-                  <span className="label-text">Date the complaint was registered</span>
-                  <input type="date" value={f.reportDate} onChange={set('reportDate')} max={iso(today())} aria-invalid={touched && !!errors.reportDate} />
-                  {errors.reportDate && <span className="hint" style={{ color: 'var(--danger)' }}>{errors.reportDate}</span>}
-                </label>
-                <label className="field">
-                  <span className="label-text">Complaint number</span>
-                  <input type="text" value={f.complaintNo} onChange={set('complaintNo')} placeholder="NB/2026/884213" />
-                </label>
-              </div>
-            )}
-          </div>
-
-          <div className="card">
-            <div className="card-head">
-              <div>
-                <span className="eyebrow">Step 4</span>
-                <h2 style={{ marginTop: '.15rem' }}>Details for the complaint letter</h2>
-              </div>
-            </div>
-            <p className="small muted" style={{ marginBottom: '.8rem' }}>
-              These are the fields a bank reads first. Leave any you do not have as a gap; the letter shows a placeholder instead
-              of inventing a number.
-            </p>
-            <div className="grid-2">
-              <label className="field">
-                <span className="label-text">Your bank</span>
-                <input type="text" value={f.bankName} onChange={set('bankName')} placeholder="Bank name" />
-              </label>
-              <label className="field">
-                <span className="label-text">Account or card number</span>
-                <input type="text" value={f.accountNo} onChange={set('accountNo')} placeholder="XX4471" />
-              </label>
-              <label className="field">
-                <span className="label-text">Transaction reference / UTR</span>
-                <input type="text" value={f.utr} onChange={set('utr')} placeholder="412398771204" />
-              </label>
-              <label className="field">
-                <span className="label-text">Beneficiary, merchant or VPA</span>
-                <input type="text" value={f.merchant} onChange={set('merchant')} placeholder="craftstore@ybl" />
-              </label>
-              <label className="field">
-                <span className="label-text">Your name</span>
-                <input type="text" value={f.name} onChange={set('name')} placeholder="As on the bank record" />
-              </label>
-              <label className="field">
-                <span className="label-text">Mobile number registered with the bank</span>
-                <input type="text" value={f.mobile} onChange={set('mobile')} placeholder="Registered mobile" />
-              </label>
-            </div>
-            <label className="field">
-              <span className="label-text">Cybercrime acknowledgement number (if you already reported)</span>
-              <input type="text" value={f.ncrpAck} onChange={set('ncrpAck')} placeholder="From cybercrime.gov.in or 1930" />
-            </label>
-          </div>
-
-          <div className="row">
-            <button type="submit" className="btn btn-primary">
-              {initial ? 'Save the facts' : 'Work out my route'}
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={onCancel}>
-              Cancel
-            </button>
-          </div>
-        </form>
-      </div>
-
-      <aside className="side">
-        <div className="card">
-          <span className="eyebrow">Live read</span>
-          {preview ? (
-            <>
-              <h3 style={{ marginTop: '.35rem' }}>{preview.c.title}</h3>
-              <p className="small muted" style={{ marginTop: '.35rem' }}>
-                {preview.c.blurb}
-              </p>
-              <hr className="divider" />
-              <dl className="kv">
-                <dt>Liability rule</dt>
-                <dd>{preview.regime === '2026' ? 'From 1 January 2027 directions' : 'Directions in force now'}</dd>
-                <dt>Report by</dt>
-                <dd>
-                  {fmt(preview.window)}
-                  {preview.assumed && <span className="tiny muted"> (counted from the transaction date)</span>}
-                </dd>
-              </dl>
-              {preview.c.conflict && (
-                <div className="notice notice-warn" style={{ marginTop: '.8rem' }}>
-                  Your description also fits <strong>{preview.c.conflict.title.toLowerCase()}</strong>. Check the answer above
-                  before saving.
-                </div>
-              )}
-            </>
-          ) : (
-            <p className="small muted" style={{ marginTop: '.5rem' }}>
-              Pick what happened and a date and this panel shows the route the app would take, before you save anything.
-            </p>
-          )}
-        </div>
-        <div className="card" style={{ marginTop: '1rem' }}>
-          <span className="eyebrow">Why the app asks</span>
-          <p className="small muted" style={{ marginTop: '.4rem' }}>
-            The reporting window and the liability cap depend on the transaction date, the channel and the account type. Where a
-            fact changes the rule, the app asks for it rather than assuming, because a wrong deadline here costs real money.
-          </p>
-        </div>
-      </aside>
-    </div>
+    <button
+      type="button"
+      className={`opt${big ? ' opt-big' : ''}${selected ? ' sel' : ''}`}
+      onClick={onClick}
+      aria-pressed={!!selected}
+    >
+      <span className="opt-title">{title}</span>
+      {sub ? <span className="opt-sub">{sub}</span> : null}
+    </button>
   )
 }
 
-function labelFor(f) {
-  const s = SITUATIONS.find((x) => x.id === f.situation)
-  return s ? s.label.slice(0, 58) : 'New case'
+export default function Intake({ onSave, onCancel, initial }) {
+  const [f, setF] = useState(() => fromInitial(initial))
+  const [step, setStep] = useState('what')
+  const [picking, setPicking] = useState(false)
+  const [draft, setDraft] = useState(() => (initial && initial.txnDate) || iso(today()))
+  const [err, setErr] = useState('')
+  const [proposal, setProposal] = useState(null)
+
+  const steps = stepList(f)
+  const idx = steps.indexOf(step)
+  const number = NUMBERS[step] || 1
+
+  const speech = useSpeech((text) => {
+    const id = guessSituation(text)
+    setProposal({ id, text })
+  })
+
+  function goNext(from, patch) {
+    const next = { ...f, ...(patch || {}) }
+    const list = stepList(next)
+    const i = list.indexOf(from)
+    setF(next)
+    setErr('')
+    if (i < 0 || i >= list.length - 1) {
+      finish(next)
+      return
+    }
+    setStep(list[i + 1])
+    setPicking(false)
+    window.scrollTo({ top: 0 })
+  }
+
+  function back() {
+    const i = steps.indexOf(step)
+    if (i <= 0) {
+      onCancel && onCancel()
+      return
+    }
+    setStep(steps[i - 1])
+    setPicking(false)
+    setErr('')
+    window.scrollTo({ top: 0 })
+  }
+
+  function finish(state) {
+    const amount = Number(state.amount)
+    if (!state.situation) {
+      setStep('what')
+      return
+    }
+    if (!amount) {
+      setStep('amount')
+      setErr('Enter the amount that left your account.')
+      return
+    }
+    if (!state.txnDate) {
+      setStep('when')
+      return
+    }
+    const facts = {
+      ...(initial || {}),
+      situation: state.situation,
+      instrument: state.instrument,
+      amount,
+      txnDate: state.txnDate,
+      alertDate: state.alert === 'yes' ? state.alertDate || '' : '',
+      reportedToBank: state.told === 'yes' ? 'yes' : 'not-yet',
+      reportDate: state.told === 'yes' ? state.reportDate || '' : '',
+      accountType: (initial && initial.accountType) || 'unsure',
+    }
+    facts.classification = classify(facts).code
+    const s = SITUATIONS.find((x) => x.id === state.situation)
+    facts.label = `${s ? s.label : 'My case'} · ${inr(amount)}`
+    onSave(facts)
+  }
+
+  function setAmount(e) {
+    const digits = e.target.value.replace(/[^0-9]/g, '').slice(0, 9)
+    setF((s) => ({ ...s, amount: digits }))
+    setErr('')
+  }
+
+  const amountNumber = Number(f.amount) || 0
+  const whenOptions = useMemo(
+    () => QUICK_WHEN.map((q) => ({ ...q, iso: iso(addDays(today(), -q.days)) })),
+    []
+  )
+  const alertOptions = useMemo(() => {
+    const base = toDate(f.txnDate) || today()
+    return [
+      { iso: iso(base), label: 'The same day' },
+      { iso: iso(addDays(base, 1)), label: 'The next day' },
+      { iso: iso(addDays(base, 3)), label: 'A few days later' },
+      { iso: '', label: 'I do not remember', sub: 'We will count from the day of the payment.' },
+    ]
+  }, [f.txnDate])
+
+  return (
+    <div className="screen">
+      <div className="wizard-top">
+        {idx > 0 ? (
+          <button type="button" className="back" onClick={back}>
+            <span aria-hidden="true">←</span> Back
+          </button>
+        ) : (
+          <span />
+        )}
+        <span className="step-count">
+          Step {number} of {TOTAL}
+        </span>
+      </div>
+      <div className="progress" aria-hidden="true">
+        {Array.from({ length: TOTAL }).map((_, i) => (
+          <span key={i} className={i < number ? 'on' : ''} />
+        ))}
+      </div>
+
+      {step === 'what' && (
+        <>
+          <h1 className="q-title">What happened?</h1>
+          <p className="q-help">Pick the one that sounds closest. You can change it later.</p>
+          <div className="opts two">
+            {SITUATIONS.map((s) => (
+              <Opt
+                key={s.id}
+                big
+                title={s.label}
+                sub={s.sub}
+                selected={f.situation === s.id || (proposal && proposal.id === s.id)}
+                onClick={() => goNext('what', { situation: s.id })}
+              />
+            ))}
+          </div>
+
+          {speech.supported && (
+            <div className="voice">
+              {!proposal && (
+                <button
+                  type="button"
+                  className={`mic${speech.listening ? ' on' : ''}`}
+                  onClick={() => (speech.listening ? speech.stop() : speech.start())}
+                >
+                  <Mic listening={speech.listening} />
+                  {speech.listening ? 'Listening. Tap to stop.' : 'Or say it in your own words'}
+                </button>
+              )}
+              {speech.listening && speech.text && <p className="voice-heard">{speech.text}</p>}
+              {speech.error && <p className="voice-error">{speech.error}</p>}
+              {proposal && (
+                <div className="proposal">
+                  <p className="proposal-said">You said: “{proposal.text}”</p>
+                  {proposal.id ? (
+                    <>
+                      <p className="proposal-q">Is this the closest?</p>
+                      <p className="proposal-opt">{SITUATIONS.find((s) => s.id === proposal.id).label}</p>
+                      <div className="row">
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={() => {
+                            const id = proposal.id
+                            setProposal(null)
+                            goNext('what', { situation: id })
+                          }}
+                        >
+                          Yes, that is it
+                        </button>
+                        <button type="button" className="btn" onClick={() => setProposal(null)}>
+                          No, let me pick
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="proposal-q">We could not tell from that. Pick the one that sounds closest.</p>
+                      <button type="button" className="btn" onClick={() => setProposal(null)}>
+                        Pick from the list
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {step === 'how' && (
+        <>
+          <h1 className="q-title">How did the money leave?</h1>
+          <p className="q-help">Pick where the payment was made from.</p>
+          <div className="opts two">
+            {INSTRUMENTS.map((i) => (
+              <Opt key={i.id} title={i.label} sub={i.sub} selected={f.instrument === i.id} onClick={() => goNext('how', { instrument: i.id })} />
+            ))}
+          </div>
+        </>
+      )}
+
+      {step === 'amount' && (
+        <>
+          <h1 className="q-title">How much money?</h1>
+          <p className="q-help">The total that left your account.</p>
+          <div className={`amount-wrap${err ? ' err' : ''}`}>
+            <span className="rupee" aria-hidden="true">
+              ₹
+            </span>
+            <input
+              className="amount-input"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="off"
+              autoFocus
+              aria-label="Amount in rupees"
+              placeholder="0"
+              value={f.amount}
+              onChange={setAmount}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') goNext('amount')
+              }}
+            />
+          </div>
+          {amountNumber > 0 && <p className="amount-word">{inr(amountNumber)}</p>}
+          {err && <p className="field-err">{err}</p>}
+          <button type="button" className="btn btn-primary btn-block" onClick={() => goNext('amount')}>
+            Continue
+          </button>
+        </>
+      )}
+
+      {step === 'when' && (
+        <>
+          <h1 className="q-title">When did it happen?</h1>
+          <p className="q-help">A rough answer is fine. The date we use is shown on each choice.</p>
+          <div className="opts">
+            {whenOptions.map((o) => (
+              <Opt
+                key={o.days}
+                title={o.label}
+                sub={fmtShort(toDate(o.iso))}
+                selected={!picking && f.txnDate === o.iso}
+                onClick={() => goNext('when', { txnDate: o.iso })}
+              />
+            ))}
+          </div>
+          {!picking ? (
+            <button type="button" className="btn btn-block btn-quiet" onClick={() => setPicking(true)}>
+              Pick the exact date
+            </button>
+          ) : (
+            <div className="date-pick">
+              <label className="field">
+                <span className="label-text">Date of the payment</span>
+                <input type="date" value={draft} max={iso(today())} onChange={(e) => setDraft(e.target.value)} />
+              </label>
+              <button type="button" className="btn btn-primary btn-block" onClick={() => goNext('when', { txnDate: draft })}>
+                Use this date
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
+      {step === 'alert' && (
+        <>
+          <h1 className="q-title">Did your bank message you about it?</h1>
+          <p className="q-help">A text, an email, or a notification about this payment.</p>
+          <div className="opts">
+            <Opt big title="Yes, I got a message" selected={f.alert === 'yes'} onClick={() => goNext('alert', { alert: 'yes' })} />
+            <Opt big title="No, I found out another way" selected={f.alert === 'no'} onClick={() => goNext('alert', { alert: 'no' })} />
+          </div>
+        </>
+      )}
+
+      {step === 'alertWhen' && (
+        <>
+          <h1 className="q-title">When did that message come?</h1>
+          <p className="q-help">It is counted from the day of the payment.</p>
+          <div className="opts">
+            {alertOptions.map((o) => (
+              <Opt
+                key={o.label}
+                title={o.label}
+                sub={o.iso ? fmtShort(toDate(o.iso)) : o.sub}
+                selected={f.alertDate === o.iso}
+                onClick={() => goNext('alertWhen', { alertDate: o.iso })}
+              />
+            ))}
+          </div>
+        </>
+      )}
+
+      {step === 'told' && (
+        <>
+          <h1 className="q-title">Have you told your bank yet?</h1>
+          <p className="q-help">A call, the bank app, or a written complaint.</p>
+          <div className="opts">
+            <Opt
+              big
+              title="Yes, I have a complaint number"
+              selected={f.told === 'yes'}
+              onClick={() => goNext('told', { told: 'yes' })}
+            />
+            <Opt big title="No, not yet" selected={f.told === 'no'} onClick={() => goNext('told', { told: 'no' })} />
+          </div>
+        </>
+      )}
+
+      {step === 'reportWhen' && (
+        <>
+          <h1 className="q-title">When did you complain?</h1>
+          <p className="q-help">Roughly is fine. It sets the dates your bank has to keep.</p>
+          <div className="opts">
+            {QUICK_WHEN.map((q) => {
+              const value = iso(addDays(today(), -q.days))
+              return (
+                <Opt
+                  key={q.days}
+                  title={q.label}
+                  sub={fmtShort(toDate(value))}
+                  selected={!picking && f.reportDate === value}
+                  onClick={() => goNext('reportWhen', { reportDate: value })}
+                />
+              )
+            })}
+          </div>
+          {!picking ? (
+            <button type="button" className="btn btn-block btn-quiet" onClick={() => setPicking(true)}>
+              Pick the exact date
+            </button>
+          ) : (
+            <div className="date-pick">
+              <label className="field">
+                <span className="label-text">Date you complained</span>
+                <input type="date" value={draft} max={iso(today())} onChange={(e) => setDraft(e.target.value)} />
+              </label>
+              <button type="button" className="btn btn-primary btn-block" onClick={() => goNext('reportWhen', { reportDate: draft })}>
+                Use this date
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
 }
