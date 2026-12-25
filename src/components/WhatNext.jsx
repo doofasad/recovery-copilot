@@ -2,6 +2,7 @@ import { RULES, DISCLAIMER } from '../engine/rules.js'
 import { INSTRUMENTS, SITUATIONS } from '../engine/classify.js'
 import { dueLabel, fmt, inr, toDate, urgency } from '../engine/dates.js'
 import { useT } from '../i18n/index.js'
+import { daysKey } from '../engine/nextAction.js'
 
 // Everything the product knows, one tap down. The result screen shows one
 // action; this is the reasoning behind it, in the order a person would need it.
@@ -74,7 +75,7 @@ export default function WhatNext({ plan, facts, progress, onProgress, onEdit, on
                   <span className="route-num" aria-hidden="true">
                     {i + 1}
                   </span>
-                  <span className="route-title">{t(s.k, s.p, s.title)}</span>
+                  <span className="route-title">{t(`${s.k}.title`, s.p, s.title)}</span>
                 </div>
                 <p className="route-who">
                   {s.actor === 'You' ? t('wn.youDo') : t(`who.${s.actor}`, null, s.actor)}
@@ -83,7 +84,7 @@ export default function WhatNext({ plan, facts, progress, onProgress, onEdit, on
                 <div className="route-meta">
                   {s.due ? (
                     <span className={`pill ${u === 'overdue' ? 'pill-danger' : u === 'urgent' ? 'pill-warn' : 'pill-line'}`}>
-                      {dueLabel(s.due)}
+                      {fmt(s.due)} · {t(daysKey(s.due).k, daysKey(s.due).p, daysKey(s.due).en)}
                     </span>
                   ) : (
                     <span className="pill pill-line">{t('wn.noDeadline')}</span>
