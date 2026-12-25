@@ -30,7 +30,7 @@ function eventsFor(plan, progress, t) {
     events.push({
       date: iso(first.due),
       title: t(LABELS[first.id] || 'dl.default'),
-      description: t(first.k, first.p, first.title),
+      description: t(`${first.k}.title`, first.p, first.title),
     })
   }
   const omb = dated.find((s) => s.id === 'ombudsman')
@@ -38,7 +38,7 @@ function eventsFor(plan, progress, t) {
     events.push({
       date: iso(omb.due),
       title: t('dl.ombudsman'),
-      description: t(omb.k, omb.p, omb.title),
+      description: t(`${omb.k}.title`, omb.p, omb.title),
     })
   }
   return events
