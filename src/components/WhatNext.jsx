@@ -152,7 +152,7 @@ export default function WhatNext({ plan, facts, progress, onProgress, onEdit, on
             )
           })}
         </ul>
-        <p className="fine">{DISCLAIMER}</p>
+        <p className="fine">{t('app.disclaimer', null, DISCLAIMER)}</p>
         <button type="button" className="btn btn-block btn-quiet btn-danger" onClick={onDelete}>
           {t('wn.delete')}
         </button>

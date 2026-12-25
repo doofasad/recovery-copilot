@@ -223,7 +223,7 @@ export default function App() {
       </main>
 
       <footer className="footer">
-        <p className="fine">{DISCLAIMER}</p>
+        <p className="fine">{t('app.disclaimer', null, DISCLAIMER)}</p>
         <p className="fine">
           {t('app.footerPrivacy')} <a href="#/sources">{t('app.footerSources')}</a>.
         </p>
