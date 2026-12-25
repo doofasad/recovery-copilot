@@ -13,8 +13,9 @@ export default function BankMail({ plan }) {
   const [id, setId] = useState('')
   const bank = BANKS.find((b) => b.id === id)
   const other = id === 'other'
-  const subject = subjectOf(plan.letters.bank)
-  const href = mailtoHref(bank ? bank.email : '', subject, plan.letters.bank)
+  const letter = bank ? plan.letters.bank.replace(/\[bank name\]/g, bank.name) : plan.letters.bank
+  const subject = subjectOf(letter)
+  const href = mailtoHref(bank ? bank.email : '', subject, letter)
   const ready = !!bank || other
 
   return (
