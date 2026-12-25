@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { diffDays, fmt, inr, today } from '../engine/dates.js'
+import { fmt, iso, toDate } from '../engine/dates.js'
 import { buildIcs, downloadIcs } from '../lib/files.js'
 import { useT } from '../i18n/index.js'
 
@@ -28,7 +28,7 @@ function eventsFor(plan, progress, t) {
   const first = dated[0]
   if (first) {
     events.push({
-      date: first.due,
+      date: iso(first.due),
       title: t(LABELS[first.id] || 'dl.default'),
       description: t(first.k, first.p, first.title),
     })
@@ -36,7 +36,7 @@ function eventsFor(plan, progress, t) {
   const omb = dated.find((s) => s.id === 'ombudsman')
   if (omb && (!first || omb.due !== first.due)) {
     events.push({
-      date: omb.due,
+      date: iso(omb.due),
       title: t('dl.ombudsman'),
       description: t(omb.k, omb.p, omb.title),
     })
@@ -65,7 +65,7 @@ export default function CalReminder({ plan, progress }) {
         {done
           ? t('act.calDone')
           : events
-              .map((e) => `${e.title}: ${fmt(new Date(e.date + 'T00:00:00'))}`)
+              .map((e) => `${e.title}: ${fmt(toDate(e.date))}`)
               .join(' · ')}
       </p>
     </div>
