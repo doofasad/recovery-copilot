@@ -51,6 +51,22 @@ in force now (three working days from the bank's alert, 90 days to resolve). A t
 by the Third Amendment Directions, 2026 (five calendar days from the transaction, 45 days to resolve). The regime is
 chosen from the transaction date, not from when the complaint is made.
 
+## Language
+
+English is the default. Tamil and Hindi are first class: every question, option card, result, next action and folded rule
+reads in the chosen language, and the choice is remembered on the device. The complaint letter itself stays in English,
+because that is what the bank processes, with a plain explanation of what it says beside it in the reader's language.
+
+## The three things that get money back
+
+- **1930 and cybercrime.gov.in**, on the result screen under the next action, on every case. Both were read from
+  cybercrime.gov.in on 25 December 2026; its Contact Us page states the helpline number 1930 in as many words.
+- **The letter into the person's mail app**, addressed to their own bank's grievance address. Eight banks were verified on
+  their own websites that day (`src/engine/banks.js`); a bank that could not be verified is not in the list, and the app
+  says so rather than guessing an address.
+- **A calendar file** with the next deadline and the last day of the escalation window, with a reminder two days before.
+  Lines are folded to the octet limit, so Tamil titles are not cut mid-word.
+
 ## The screens
 
 - `Intake` - the six-question tap wizard, one question per screen.
