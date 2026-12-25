@@ -207,4 +207,15 @@ export default {
     'Each address below was read on the bank’s own website on 25 December 2026. A bank that is not listed could not be confirmed there, so the app does not guess its address.',
   'act.mailCut': 'If your mail app cuts the letter short, copy it from the letter screen instead.',
   'app.disclaimer': 'This is a guide, not legal advice. Your bank’s own dispute process and its board-approved customer liability policy govern your case, and only a bank, the Ombudsman or a court can decide it.',
+  'res.fresh.kicker': 'Do this now',
+  'res.fresh.title': 'Call 1930',
+  'res.fresh.detail':
+    'This is the police helpline for money fraud, and the call is free. Money taken by fraud can still be frozen in the other account, but only if it is reported fast. Keep the number they give you.',
+  'res.fresh.button': 'Call {n} now',
+  'res.quiet1930': 'Money still moving? Call {n}',
+  'res.steps.portal': 'Report it on the police portal',
+  'res.steps.letter': 'Send the letter to your bank',
+  'res.steps.cal': 'Put the last date in my calendar',
+  'res.sayBank': 'Say this when you call your bank',
+  'res.readLetter': 'Read the full letter',
 }

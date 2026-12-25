@@ -512,3 +512,33 @@ select {
 .send-sub { font-size: .86rem; color: var(--ink-2); margin: .5rem 0 0; font-weight: 550; }
 .send-note { font-size: .8rem; color: var(--muted); margin: .3rem 0 0; line-height: 1.45; }
 .cal-btn { margin-top: 0; }
+
+/* ---------- one next action, everything else folded ---------- */
+
+.next-go { margin-top: 1rem; }
+.quiet-link {
+  display: inline-block; margin-top: .85rem; font-size: .9rem;
+  color: var(--muted); text-decoration: underline; text-underline-offset: 2px;
+  background: none; border: 0; padding: .35rem 0; cursor: pointer; font-family: inherit;
+}
+.quiet-link:hover { color: var(--ink); }
+.quiet-left { text-align: left; margin-top: .5rem; }
+.next-link { margin: .6rem 0 0; font-size: .88rem; }
+
+.folded { margin-top: .7rem; display: grid; gap: .7rem; }
+.fsteps {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius); overflow: hidden;
+}
+.fstep { border-top: 1px solid var(--line); }
+.fstep:first-child { border-top: 0; }
+.fstep-head {
+  display: flex; align-items: center; justify-content: space-between; gap: .8rem;
+  width: 100%; text-align: left; font: inherit; background: none; border: 0;
+  padding: .9rem 1rem; min-height: 60px; cursor: pointer; color: var(--ink);
+}
+.fstep-head:hover { background: #f7f7f5; }
+.fstep-title { font-weight: 620; font-size: 1rem; }
+.fstep.open .fstep-title { color: var(--accent-ink); }
+.fstep-body { padding: 0 1rem 1rem; }
+.fstep-text { font-size: .92rem; color: var(--muted); margin: 0 0 .7rem; }
