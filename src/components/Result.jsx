@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { buildPlan } from '../engine/plan.js'
 import { nextAction } from '../engine/nextAction.js'
-import { fmt } from '../engine/dates.js'
+import { fmt, inr } from '../engine/dates.js'
 import WhatNext from './WhatNext.jsx'
 import CopyButton from './CopyButton.jsx'
 import ActNow from './ActNow.jsx'
@@ -26,7 +26,10 @@ export default function Result({ item, onProgress, onOpenLetter, onEdit, onDelet
 
   return (
     <div className="screen">
-      <p className="case-line">{facts.label || plan.meta.title}</p>
+      <p className="case-line">
+        {t(`sit.${facts.situation}.title`, null, plan.meta.title)}
+        {facts.amount ? ` · ${inr(facts.amount)}` : ''}
+      </p>
 
       <section className={`next${action.deadline && action.deadline.late ? ' late' : ''}`}>
         <p className="next-kicker">{t(action.kickerK, null, action.kicker)}</p>
