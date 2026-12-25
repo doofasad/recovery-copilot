@@ -4,6 +4,10 @@ import { nextAction } from '../engine/nextAction.js'
 import { fmt } from '../engine/dates.js'
 import WhatNext from './WhatNext.jsx'
 import CopyButton from './CopyButton.jsx'
+import ActNow from './ActNow.jsx'
+import BankMail from './BankMail.jsx'
+import CalReminder from './CalReminder.jsx'
+import { useT } from '../i18n/index.js'
 
 function Chevron({ open }) {
   return (
@@ -14,6 +18,7 @@ function Chevron({ open }) {
 }
 
 export default function Result({ item, onProgress, onOpenLetter, onEdit, onDelete }) {
+  const { t } = useT()
   const facts = item.facts
   const plan = useMemo(() => buildPlan(facts), [facts])
   const action = useMemo(() => nextAction(plan, facts, item.progress), [plan, facts, item.progress])
@@ -24,23 +29,23 @@ export default function Result({ item, onProgress, onOpenLetter, onEdit, onDelet
       <p className="case-line">{facts.label || plan.meta.title}</p>
 
       <section className={`next${action.deadline && action.deadline.late ? ' late' : ''}`}>
-        <p className="next-kicker">{action.kicker}</p>
-        <h1 className="next-title">{action.title}</h1>
-        <p className="next-detail">{action.detail}</p>
+        <p className="next-kicker">{t(action.kickerK, null, action.kicker)}</p>
+        <h1 className="next-title">{t(action.titleK, action.p, action.title)}</h1>
+        <p className="next-detail">{t(action.detailK, action.p, action.detail)}</p>
 
         {action.script && (
           <div className="say">
             <div className="say-head">
-              <span>Say this</span>
-              <CopyButton text={action.script} label="Copy" className="btn btn-sm btn-quiet" />
+              <span>{t('res.sayThis')}</span>
+              <CopyButton text={action.script} label={t('res.copy')} className="btn btn-sm btn-quiet" />
             </div>
-            <p className="say-text">“{action.script}”</p>
+            <p className="say-text">“{t(action.scriptK, action.p, action.script)}”</p>
           </div>
         )}
 
         {action.links && (
           <div className="row links">
-            {action.links.map((l) => (
+            {action.links.filter((l) => !/1930|cybercrime/.test(l.href)).map((l) => (
               <a
                 key={l.href}
                 className="btn"
@@ -56,12 +61,16 @@ export default function Result({ item, onProgress, onOpenLetter, onEdit, onDelet
 
         {action.deadline && (
           <div className="deadline">
-            <span className="d-label">{action.deadline.label}</span>
+            <span className="d-label">{t(action.deadline.labelK, null, action.deadline.label)}</span>
             <span className="d-main">
               <span className="d-date">{fmt(action.deadline.date)}</span>
-              <span className={`d-days${action.deadline.late ? ' late' : ''}`}>{action.deadline.text}</span>
+              <span className={`d-days${action.deadline.late ? ' late' : ''}`}>
+                {t(action.deadline.textK, action.deadline.textP, action.deadline.text)}
+              </span>
             </span>
-            {action.deadline.note && <span className="d-note">{action.deadline.note}</span>}
+            {action.deadline.note && (
+              <span className="d-note">{t(action.deadline.noteK, null, action.deadline.note)}</span>
+            )}
           </div>
         )}
 
@@ -71,17 +80,20 @@ export default function Result({ item, onProgress, onOpenLetter, onEdit, onDelet
             className="btn btn-primary btn-block"
             onClick={() => onProgress({ steps: { [action.stepId]: true } })}
           >
-            {action.doneLabel}
+            {t(action.doneLabelK, null, action.doneLabel)}
           </button>
         )}
       </section>
 
+      <ActNow>
+        <BankMail plan={plan} />
+        <CalReminder plan={plan} progress={item.progress} />
+      </ActNow>
+
       <button type="button" className="disclose" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <span className="disclose-text">
-          <span className="disclose-title">What happens next</span>
-          <span className="disclose-sub">
-            The full route, the dates, and the rules behind them
-          </span>
+          <span className="disclose-title">{t('res.whatNext')}</span>
+          <span className="disclose-sub">{t('res.whatNextSub')}</span>
         </span>
         <Chevron open={open} />
       </button>
@@ -99,8 +111,8 @@ export default function Result({ item, onProgress, onOpenLetter, onEdit, onDelet
 
       <button type="button" className="disclose letter-row" onClick={onOpenLetter}>
         <span className="disclose-text">
-          <span className="disclose-title">The letter you send</span>
-          <span className="disclose-sub">Step 2 · written for your bank, ready to copy</span>
+          <span className="disclose-title">{t('res.letterRow')}</span>
+          <span className="disclose-sub">{t('res.letterRowSub')}</span>
         </span>
         <span className="arrow" aria-hidden="true">
           →

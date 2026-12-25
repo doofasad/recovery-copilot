@@ -59,11 +59,11 @@ export function useSpeech(onFinal) {
     rec.onerror = (e) => {
       setListening(false)
       if (e && (e.error === 'not-allowed' || e.error === 'service-not-allowed')) {
-        setError('The microphone is blocked. You can still pick an answer.')
+        setError('voice.errBlocked')
       } else if (e && e.error === 'no-speech') {
-        setError('We did not hear anything. Try again, or pick an answer.')
+        setError('voice.errNone')
       } else {
-        setError('Voice did not work here. Pick an answer instead.')
+        setError('voice.errOther')
       }
     }
     rec.onend = () => {
@@ -77,7 +77,7 @@ export function useSpeech(onFinal) {
       rec.start()
       setListening(true)
     } catch (e) {
-      setError('Voice did not start. Pick an answer instead.')
+      setError('voice.errStart')
     }
   }, [])
 

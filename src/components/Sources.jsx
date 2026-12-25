@@ -1,5 +1,7 @@
 import { RULES, CHECKED_ON } from '../engine/rules.js'
 import { fmt, toDate } from '../engine/dates.js'
+import { BANKS, BANKS_CHECKED_ON } from '../engine/banks.js'
+import { useT } from '../i18n/index.js'
 
 const ORDER = [
   'rbi-rbcd-2025',
@@ -15,19 +17,16 @@ const ORDER = [
 ]
 
 export default function Sources({ onBack }) {
+  const { t } = useT()
   return (
     <>
       <button type="button" className="back" onClick={onBack}>
-        <span aria-hidden="true">&larr;</span> Home
+        <span aria-hidden="true">&larr;</span> {t('app.home')}
       </button>
       <div className="hero">
-        <h1>The rules, and where each one was read</h1>
-        <p>
-          Every deadline in this app traces to one of the documents below. Each entry gives the circular number, the date, a
-          quotation from the text, and a link. Where a number could not be confirmed against the primary document, the entry
-          says so instead of presenting it as settled.
-        </p>
-        <p className="small muted">Read on {fmt(toDate(CHECKED_ON))}. Rules change; check the link before you rely on a number.</p>
+        <h1>{t('sources.title')}</h1>
+        <p>{t('sources.intro')}</p>
+        <p className="small muted">{t('sources.readOn', { date: fmt(toDate(CHECKED_ON)) })}</p>
       </div>
 
       <div className="card">
@@ -38,7 +37,7 @@ export default function Sources({ onBack }) {
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <h3>{r.title}</h3>
                 <span className={`pill ${r.confidence === 'uncertain' ? 'pill-warn' : 'pill-ok'}`}>
-                  {r.confidence === 'uncertain' ? 'Uncertain' : 'Confirmed'}
+                  {r.confidence === 'uncertain' ? t('sources.uncertain') : t('sources.confirmed')}
                 </span>
               </div>
               <div className="source-id" style={{ marginTop: '.3rem' }}>
@@ -48,7 +47,7 @@ export default function Sources({ onBack }) {
                 {r.summary}
               </p>
               <p className="tiny muted">
-                <strong>Applies to:</strong> {r.appliesTo}
+                <strong>{t('sources.applies')}</strong> {r.appliesTo}
               </p>
               {r.uncertainty && (
                 <div className="notice notice-warn" style={{ marginTop: '.5rem' }}>
@@ -63,12 +62,27 @@ export default function Sources({ onBack }) {
               ))}
               <p className="small" style={{ marginTop: '.5rem' }}>
                 <a href={r.url} target="_blank" rel="noreferrer noopener">
-                  Open the source
+                  {t('sources.open')}
                 </a>
               </p>
             </div>
           )
         })}
+      </div>
+
+      <div className="card">
+        <h2 className="block-title">{t('sources.banks')}</h2>
+        <p className="small muted">{t('sources.banksIntro')}</p>
+        <ul className="banklist">
+          {BANKS.map((b) => (
+            <li key={b.id}>
+              <span className="bank-name">{b.name}</span>
+              <span className="mono">{b.email}</span>
+              <span className="tiny muted">{b.src}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="tiny muted">{t('act.checked', { date: fmt(toDate(BANKS_CHECKED_ON)) })}</p>
       </div>
     </>
   )

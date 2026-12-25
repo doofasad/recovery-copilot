@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { useT } from '../i18n/index.js'
 
-export default function CopyButton({ text, label = 'Copy', className = 'btn btn-sm' }) {
+export default function CopyButton({ text, label, className = 'btn btn-sm' }) {
+  const { t } = useT()
   const [state, setState] = useState('idle')
   const timer = useRef(null)
 
@@ -40,10 +42,10 @@ export default function CopyButton({ text, label = 'Copy', className = 'btn btn-
   return (
     <>
       <button type="button" className={className} onClick={copy}>
-        {state === 'done' ? 'Copied' : state === 'fail' ? 'Press Ctrl+C' : label}
+        {state === 'done' ? t('res.copied') : state === 'fail' ? t('res.copyFail') : label || t('res.copy')}
       </button>
       <span className="sr-only" role="status" aria-live="polite">
-        {state === 'done' ? 'Copied to clipboard' : state === 'fail' ? 'Copy failed, select the text and copy it' : ''}
+        {state === 'done' ? t('res.copied') : ''}
       </span>
     </>
   )

@@ -3,25 +3,27 @@ import { buildPlan } from '../engine/plan.js'
 import { useSpeech } from '../lib/useSpeech.js'
 import CopyButton from './CopyButton.jsx'
 import Mic from './Mic.jsx'
+import { useT } from '../i18n/index.js'
 
 const TABS = [
-  { id: 'bank', label: 'Your bank' },
-  { id: 'ncrp', label: 'Police portal' },
-  { id: 'ombudsman', label: 'Ombudsman' },
+  { id: 'bank', key: 'letter.tab.bank' },
+  { id: 'ncrp', key: 'letter.tab.ncrp' },
+  { id: 'ombudsman', key: 'letter.tab.ombudsman' },
 ]
 
 const FIELDS = [
-  { key: 'bankName', label: 'Your bank', placeholder: 'Bank name' },
-  { key: 'accountNo', label: 'Account or card number', placeholder: 'XX4471' },
-  { key: 'utr', label: 'Transaction reference / UTR', placeholder: '412398771204' },
-  { key: 'merchant', label: 'Who received the money', placeholder: 'craftstore@ybl' },
-  { key: 'name', label: 'Your name', placeholder: 'As on the bank record' },
-  { key: 'mobile', label: 'Mobile number with the bank', placeholder: 'Registered number' },
-  { key: 'complaintNo', label: 'Bank complaint number', placeholder: 'NB/2026/884213' },
-  { key: 'ncrpAck', label: 'Cybercrime acknowledgement', placeholder: 'From cybercrime.gov.in or 1930' },
+  { key: 'bankName', k: 'letter.f.bankName', placeholder: 'Bank name' },
+  { key: 'accountNo', k: 'letter.f.accountNo', placeholder: 'XX4471' },
+  { key: 'utr', k: 'letter.f.utr', placeholder: '412398771204' },
+  { key: 'merchant', k: 'letter.f.merchant', placeholder: 'craftstore@ybl' },
+  { key: 'name', k: 'letter.f.name', placeholder: 'As on the bank record' },
+  { key: 'mobile', k: 'letter.f.mobile', placeholder: 'Registered number' },
+  { key: 'complaintNo', k: 'letter.f.complaintNo', placeholder: 'NB/2026/884213' },
+  { key: 'ncrpAck', k: 'letter.f.ncrpAck', placeholder: 'From cybercrime.gov.in or 1930' },
 ]
 
 export default function Letter({ item, onSaveFacts, onBack }) {
+  const { t } = useT()
   const facts = item.facts
   const plan = useMemo(() => buildPlan(facts), [facts])
   const [which, setWhich] = useState('bank')
@@ -47,43 +49,47 @@ export default function Letter({ item, onSaveFacts, onBack }) {
   return (
     <div className="screen">
       <button type="button" className="back" onClick={onBack}>
-        <span aria-hidden="true">←</span> Back to your case
+        <span aria-hidden="true">←</span> {t('letter.back')}
       </button>
 
-      <h1 className="q-title">The letter you send</h1>
-      <p className="q-help">
-        Step 2. Copy it into an email or your bank&apos;s complaint form. Anything in square brackets is still blank: fill it
-        before you send.
-      </p>
+      <h1 className="q-title">{t('letter.title')}</h1>
+      <p className="q-help">{t('letter.help')}</p>
 
-      <div className="tabs" role="tablist" aria-label="Which letter">
-        {TABS.map((t) => (
+      <div className="tabs" role="tablist" aria-label={t('letter.title')}>
+        {TABS.map((tab) => (
           <button
-            key={t.id}
+            key={tab.id}
             type="button"
             role="tab"
-            aria-selected={which === t.id}
-            className={`tab${which === t.id ? ' on' : ''}`}
-            onClick={() => setWhich(t.id)}
+            aria-selected={which === tab.id}
+            className={`tab${which === tab.id ? ' on' : ''}`}
+            onClick={() => setWhich(tab.id)}
           >
-            {t.label}
+            {t(tab.key)}
           </button>
         ))}
       </div>
 
       <div className="row letter-tools">
-        <CopyButton text={text} label="Copy the letter" className="btn btn-primary" />
+        <CopyButton text={text} label={t('letter.copy')} className="btn btn-primary" />
         <button type="button" className="btn" onClick={() => window.print()}>
-          Print
+          {t('letter.print')}
         </button>
-        <span className="fine">{text.split(/\s+/).length} words</span>
+        <span className="fine">{t('letter.words', { n: text.split(/\s+/).length })}</span>
       </div>
+
+      {which === 'bank' && (
+        <div className="explain">
+          <p className="explain-title">{t('letter.explain')}</p>
+          <p className="explain-text">{t(`letter.x.${plan.code}`)}</p>
+        </div>
+      )}
 
       <pre className="letter">{text}</pre>
 
       {gaps.length > 0 && (
         <div className="notice notice-warn">
-          <strong>{gaps.length} things are still blank.</strong> The app will not make them up.
+          <strong>{t('letter.gaps', { n: gaps.length })}</strong> {t('letter.gapsBody')}
           <ul className="gaps">
             {gaps.map((g) => (
               <li key={g}>{g}</li>
@@ -94,8 +100,8 @@ export default function Letter({ item, onSaveFacts, onBack }) {
 
       <button type="button" className="disclose" aria-expanded={openDetails} onClick={() => setOpenDetails((v) => !v)}>
         <span className="disclose-text">
-          <span className="disclose-title">Fill the blanks</span>
-          <span className="disclose-sub">Add your details so the letter has fewer gaps</span>
+          <span className="disclose-title">{t('letter.fill')}</span>
+          <span className="disclose-sub">{t('letter.fillSub')}</span>
         </span>
         <span className="arrow" aria-hidden="true">
           {openDetails ? '−' : '+'}
@@ -107,7 +113,7 @@ export default function Letter({ item, onSaveFacts, onBack }) {
           <div className="grid-2">
             {FIELDS.map((f) => (
               <label className="field" key={f.key}>
-                <span className="label-text">{f.label}</span>
+                <span className="label-text">{t(f.k)}</span>
                 <input
                   type="text"
                   value={patch[f.key]}
@@ -119,11 +125,11 @@ export default function Letter({ item, onSaveFacts, onBack }) {
           </div>
 
           <label className="field">
-            <span className="label-text">What happened, in your own words</span>
+            <span className="label-text">{t('letter.storyLabel')}</span>
             <textarea
               rows={4}
               value={patch.story}
-              placeholder="On Tuesday, 18,500 left my account by UPI. I did not approve it."
+              placeholder={t('letter.storyPlaceholder')}
               onChange={(e) => setPatch((p) => ({ ...p, story: e.target.value }))}
             />
           </label>
@@ -136,10 +142,10 @@ export default function Letter({ item, onSaveFacts, onBack }) {
                 onClick={() => (speech.listening ? speech.stop() : speech.start())}
               >
                 <Mic listening={speech.listening} />
-                {speech.listening ? 'Listening. Tap to stop.' : 'Or say it, and we write it down'}
+                {speech.listening ? t('intake.voice.stop') : t('intake.voice.write')}
               </button>
               {speech.listening && speech.text && <p className="voice-heard">{speech.text}</p>}
-              {speech.error && <p className="voice-error">{speech.error}</p>}
+              {speech.error && <p className="voice-error">{t(speech.error)}</p>}
             </div>
           )}
 
@@ -151,7 +157,7 @@ export default function Letter({ item, onSaveFacts, onBack }) {
               setOpenDetails(false)
             }}
           >
-            Save these details
+            {t('letter.save')}
           </button>
         </div>
       )}

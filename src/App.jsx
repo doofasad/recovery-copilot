@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { LangContext, loadLang, saveLang, translate } from './i18n/index.js'
+import LanguageSwitch from './components/LanguageSwitch.jsx'
 import Intake from './components/Intake.jsx'
 import Result from './components/Result.jsx'
 import Letter from './components/Letter.jsx'
@@ -39,6 +41,22 @@ function parseHash() {
 export default function App() {
   const [cases, setCases] = useState(loadCases)
   const [route, setRoute] = useState(parseHash)
+  const [lang, setLangState] = useState(loadLang)
+
+  const setLang = useCallback((id) => {
+    setLangState(id)
+    saveLang(id)
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.lang = lang === 'en' ? 'en-IN' : lang
+  }, [lang])
+
+  const ctx = useMemo(
+    () => ({ lang, setLang, t: (k, p, f) => translate(lang, k, p, f) }),
+    [lang, setLang]
+  )
+  const t = ctx.t
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash())
@@ -120,35 +138,39 @@ export default function App() {
 
   const notFound = (
     <div className="screen">
-      <h1 className="q-title">That case is not on this device</h1>
-      <p className="q-help">It may have been deleted, or saved in a different browser.</p>
+      <h1 className="q-title">{t('app.notFoundTitle')}</h1>
+      <p className="q-help">{t('app.notFoundBody')}</p>
       <button type="button" className="btn btn-primary btn-block" onClick={() => go('#/')}>
-        Start again
+        {t('app.startAgain')}
       </button>
     </div>
   )
 
   return (
+    <LangContext.Provider value={ctx}>
     <div className="app">
       <a className="skip" href="#main">
-        Skip to content
+        {t('app.skip')}
       </a>
 
       <header className="topbar">
         <div className="topbar-inner">
           <a className="wordmark" href="#/">
-            Recovery Copilot
+            {t('app.name')}
           </a>
-          {route.view !== 'saved' && cases.length > 0 && (
-            <a className="toplink" href="#/saved">
-              Saved ({cases.length})
-            </a>
-          )}
-          {route.view === 'saved' && (
-            <a className="toplink" href="#/">
-              Home
-            </a>
-          )}
+          <div className="topbar-right">
+            {route.view !== 'saved' && cases.length > 0 && (
+              <a className="toplink" href="#/saved">
+                {t('app.saved', { n: cases.length })}
+              </a>
+            )}
+            {route.view === 'saved' && (
+              <a className="toplink" href="#/">
+                {t('app.home')}
+              </a>
+            )}
+            <LanguageSwitch compact />
+          </div>
         </div>
       </header>
 
@@ -203,11 +225,10 @@ export default function App() {
       <footer className="footer">
         <p className="fine">{DISCLAIMER}</p>
         <p className="fine">
-          Nothing you enter leaves this device. Rules read from Reserve Bank of India, NPCI, MHA and Consumer Affairs documents
-          on 24 December 2026.{' '}
-          <a href="#/sources">Where these rules come from</a>.
+          {t('app.footerPrivacy')} <a href="#/sources">{t('app.footerSources')}</a>.
         </p>
       </footer>
     </div>
+    </LangContext.Provider>
   )
 }

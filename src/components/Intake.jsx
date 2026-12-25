@@ -3,6 +3,7 @@ import { INSTRUMENTS, SITUATIONS, classify, guessSituation } from '../engine/cla
 import { addDays, fmtShort, inr, iso, toDate, today } from '../engine/dates.js'
 import { useSpeech } from '../lib/useSpeech.js'
 import Mic from './Mic.jsx'
+import { useT } from '../i18n/index.js'
 
 // The whole intake is taps. The only thing typed is the amount, and even that
 // is a big number pad. Voice is offered on the one screen where words help.
@@ -10,10 +11,10 @@ import Mic from './Mic.jsx'
 const TOTAL = 6
 
 const QUICK_WHEN = [
-  { days: 0, label: 'Today' },
-  { days: 1, label: 'Yesterday' },
-  { days: 3, label: 'A few days ago' },
-  { days: 7, label: 'Last week' },
+  { days: 0, key: 'intake.when.today' },
+  { days: 1, key: 'intake.when.yesterday' },
+  { days: 3, key: 'intake.when.fewdays' },
+  { days: 7, key: 'intake.when.lastweek' },
 ]
 
 const NUMBERS = { what: 1, how: 2, amount: 3, when: 4, alert: 5, alertWhen: 5, told: 6, reportWhen: 6 }
@@ -55,6 +56,7 @@ function Opt({ title, sub, selected, onClick, big }) {
 }
 
 export default function Intake({ onSave, onCancel, initial }) {
+  const { t } = useT()
   const [f, setF] = useState(() => fromInitial(initial))
   const [step, setStep] = useState('what')
   const [picking, setPicking] = useState(false)
@@ -106,7 +108,7 @@ export default function Intake({ onSave, onCancel, initial }) {
     }
     if (!amount) {
       setStep('amount')
-      setErr('Enter the amount that left your account.')
+      setErr(t('intake.amount.err'))
       return
     }
     if (!state.txnDate) {
@@ -144,10 +146,10 @@ export default function Intake({ onSave, onCancel, initial }) {
   const alertOptions = useMemo(() => {
     const base = toDate(f.txnDate) || today()
     return [
-      { iso: iso(base), label: 'The same day' },
-      { iso: iso(addDays(base, 1)), label: 'The next day' },
-      { iso: iso(addDays(base, 3)), label: 'A few days later' },
-      { iso: '', label: 'I do not remember', sub: 'We will count from the day of the payment.' },
+      { iso: iso(base), key: 'intake.alertWhen.same' },
+      { iso: iso(addDays(base, 1)), key: 'intake.alertWhen.next' },
+      { iso: iso(addDays(base, 3)), key: 'intake.alertWhen.fewdays' },
+      { iso: '', key: 'intake.alertWhen.dunno', sub: 'intake.alertWhen.dunnoSub' },
     ]
   }, [f.txnDate])
 
@@ -156,14 +158,12 @@ export default function Intake({ onSave, onCancel, initial }) {
       <div className="wizard-top">
         {idx > 0 ? (
           <button type="button" className="back" onClick={back}>
-            <span aria-hidden="true">←</span> Back
+            <span aria-hidden="true">←</span> {t('intake.back')}
           </button>
         ) : (
           <span />
         )}
-        <span className="step-count">
-          Step {number} of {TOTAL}
-        </span>
+        <span className="step-count">{t('intake.step', { n: number, total: TOTAL })}</span>
       </div>
       <div className="progress" aria-hidden="true">
         {Array.from({ length: TOTAL }).map((_, i) => (
@@ -173,15 +173,15 @@ export default function Intake({ onSave, onCancel, initial }) {
 
       {step === 'what' && (
         <>
-          <h1 className="q-title">What happened?</h1>
-          <p className="q-help">Pick the one that sounds closest. You can change it later.</p>
+          <h1 className="q-title">{t('intake.what.title')}</h1>
+          <p className="q-help">{t('intake.what.help')}</p>
           <div className="opts two">
             {SITUATIONS.map((s) => (
               <Opt
                 key={s.id}
                 big
-                title={s.label}
-                sub={s.sub}
+                title={t(`sit.${s.id}.title`, null, s.label)}
+                sub={t(`sit.${s.id}.sub`, null, s.sub)}
                 selected={f.situation === s.id || (proposal && proposal.id === s.id)}
                 onClick={() => goNext('what', { situation: s.id })}
               />
@@ -197,18 +197,20 @@ export default function Intake({ onSave, onCancel, initial }) {
                   onClick={() => (speech.listening ? speech.stop() : speech.start())}
                 >
                   <Mic listening={speech.listening} />
-                  {speech.listening ? 'Listening. Tap to stop.' : 'Or say it in your own words'}
+                  {speech.listening ? t('intake.voice.stop') : t('intake.voice.start')}
                 </button>
               )}
               {speech.listening && speech.text && <p className="voice-heard">{speech.text}</p>}
-              {speech.error && <p className="voice-error">{speech.error}</p>}
+              {speech.error && <p className="voice-error">{t(speech.error)}</p>}
               {proposal && (
                 <div className="proposal">
-                  <p className="proposal-said">You said: “{proposal.text}”</p>
+                  <p className="proposal-said">{t('intake.voice.said', { text: proposal.text })}</p>
                   {proposal.id ? (
                     <>
-                      <p className="proposal-q">Is this the closest?</p>
-                      <p className="proposal-opt">{SITUATIONS.find((s) => s.id === proposal.id).label}</p>
+                      <p className="proposal-q">{t('intake.voice.closest')}</p>
+                      <p className="proposal-opt">
+                        {t(`sit.${proposal.id}.title`, null, SITUATIONS.find((s) => s.id === proposal.id).label)}
+                      </p>
                       <div className="row">
                         <button
                           type="button"
@@ -219,18 +221,18 @@ export default function Intake({ onSave, onCancel, initial }) {
                             goNext('what', { situation: id })
                           }}
                         >
-                          Yes, that is it
+                          {t('intake.voice.yes')}
                         </button>
                         <button type="button" className="btn" onClick={() => setProposal(null)}>
-                          No, let me pick
+                          {t('intake.voice.no')}
                         </button>
                       </div>
                     </>
                   ) : (
                     <>
-                      <p className="proposal-q">We could not tell from that. Pick the one that sounds closest.</p>
+                      <p className="proposal-q">{t('intake.voice.unknown')}</p>
                       <button type="button" className="btn" onClick={() => setProposal(null)}>
-                        Pick from the list
+                        {t('intake.voice.pick')}
                       </button>
                     </>
                   )}
@@ -243,11 +245,17 @@ export default function Intake({ onSave, onCancel, initial }) {
 
       {step === 'how' && (
         <>
-          <h1 className="q-title">How did the money leave?</h1>
-          <p className="q-help">Pick where the payment was made from.</p>
+          <h1 className="q-title">{t('intake.how.title')}</h1>
+          <p className="q-help">{t('intake.how.help')}</p>
           <div className="opts two">
             {INSTRUMENTS.map((i) => (
-              <Opt key={i.id} title={i.label} sub={i.sub} selected={f.instrument === i.id} onClick={() => goNext('how', { instrument: i.id })} />
+              <Opt
+                key={i.id}
+                title={t(`ins.${i.id}.title`, null, i.label)}
+                sub={t(`ins.${i.id}.sub`, null, i.sub)}
+                selected={f.instrument === i.id}
+                onClick={() => goNext('how', { instrument: i.id })}
+              />
             ))}
           </div>
         </>
@@ -255,8 +263,8 @@ export default function Intake({ onSave, onCancel, initial }) {
 
       {step === 'amount' && (
         <>
-          <h1 className="q-title">How much money?</h1>
-          <p className="q-help">The total that left your account.</p>
+          <h1 className="q-title">{t('intake.amount.title')}</h1>
+          <p className="q-help">{t('intake.amount.help')}</p>
           <div className={`amount-wrap${err ? ' err' : ''}`}>
             <span className="rupee" aria-hidden="true">
               ₹
@@ -268,7 +276,7 @@ export default function Intake({ onSave, onCancel, initial }) {
               pattern="[0-9]*"
               autoComplete="off"
               autoFocus
-              aria-label="Amount in rupees"
+              aria-label={t('intake.amount.aria')}
               placeholder="0"
               value={f.amount}
               onChange={setAmount}
@@ -280,20 +288,20 @@ export default function Intake({ onSave, onCancel, initial }) {
           {amountNumber > 0 && <p className="amount-word">{inr(amountNumber)}</p>}
           {err && <p className="field-err">{err}</p>}
           <button type="button" className="btn btn-primary btn-block" onClick={() => goNext('amount')}>
-            Continue
+            {t('intake.continue')}
           </button>
         </>
       )}
 
       {step === 'when' && (
         <>
-          <h1 className="q-title">When did it happen?</h1>
-          <p className="q-help">A rough answer is fine. The date we use is shown on each choice.</p>
+          <h1 className="q-title">{t('intake.when.title')}</h1>
+          <p className="q-help">{t('intake.when.help')}</p>
           <div className="opts">
             {whenOptions.map((o) => (
               <Opt
                 key={o.days}
-                title={o.label}
+                title={t(o.key)}
                 sub={fmtShort(toDate(o.iso))}
                 selected={!picking && f.txnDate === o.iso}
                 onClick={() => goNext('when', { txnDate: o.iso })}
@@ -302,16 +310,16 @@ export default function Intake({ onSave, onCancel, initial }) {
           </div>
           {!picking ? (
             <button type="button" className="btn btn-block btn-quiet" onClick={() => setPicking(true)}>
-              Pick the exact date
+              {t('intake.when.exact')}
             </button>
           ) : (
             <div className="date-pick">
               <label className="field">
-                <span className="label-text">Date of the payment</span>
+                <span className="label-text">{t('intake.when.label')}</span>
                 <input type="date" value={draft} max={iso(today())} onChange={(e) => setDraft(e.target.value)} />
               </label>
               <button type="button" className="btn btn-primary btn-block" onClick={() => goNext('when', { txnDate: draft })}>
-                Use this date
+                {t('intake.when.use')}
               </button>
             </div>
           )}
@@ -320,25 +328,25 @@ export default function Intake({ onSave, onCancel, initial }) {
 
       {step === 'alert' && (
         <>
-          <h1 className="q-title">Did your bank message you about it?</h1>
-          <p className="q-help">A text, an email, or a notification about this payment.</p>
+          <h1 className="q-title">{t('intake.alert.title')}</h1>
+          <p className="q-help">{t('intake.alert.help')}</p>
           <div className="opts">
-            <Opt big title="Yes, I got a message" selected={f.alert === 'yes'} onClick={() => goNext('alert', { alert: 'yes' })} />
-            <Opt big title="No, I found out another way" selected={f.alert === 'no'} onClick={() => goNext('alert', { alert: 'no' })} />
+            <Opt big title={t('intake.alert.yes')} selected={f.alert === 'yes'} onClick={() => goNext('alert', { alert: 'yes' })} />
+            <Opt big title={t('intake.alert.no')} selected={f.alert === 'no'} onClick={() => goNext('alert', { alert: 'no' })} />
           </div>
         </>
       )}
 
       {step === 'alertWhen' && (
         <>
-          <h1 className="q-title">When did that message come?</h1>
-          <p className="q-help">It is counted from the day of the payment.</p>
+          <h1 className="q-title">{t('intake.alertWhen.title')}</h1>
+          <p className="q-help">{t('intake.alertWhen.help')}</p>
           <div className="opts">
             {alertOptions.map((o) => (
               <Opt
-                key={o.label}
-                title={o.label}
-                sub={o.iso ? fmtShort(toDate(o.iso)) : o.sub}
+                key={o.key}
+                title={t(o.key)}
+                sub={o.iso ? fmtShort(toDate(o.iso)) : t(o.sub)}
                 selected={f.alertDate === o.iso}
                 onClick={() => goNext('alertWhen', { alertDate: o.iso })}
               />
@@ -349,31 +357,31 @@ export default function Intake({ onSave, onCancel, initial }) {
 
       {step === 'told' && (
         <>
-          <h1 className="q-title">Have you told your bank yet?</h1>
-          <p className="q-help">A call, the bank app, or a written complaint.</p>
+          <h1 className="q-title">{t('intake.told.title')}</h1>
+          <p className="q-help">{t('intake.told.help')}</p>
           <div className="opts">
             <Opt
               big
-              title="Yes, I have a complaint number"
+              title={t('intake.told.yes')}
               selected={f.told === 'yes'}
               onClick={() => goNext('told', { told: 'yes' })}
             />
-            <Opt big title="No, not yet" selected={f.told === 'no'} onClick={() => goNext('told', { told: 'no' })} />
+            <Opt big title={t('intake.told.no')} selected={f.told === 'no'} onClick={() => goNext('told', { told: 'no' })} />
           </div>
         </>
       )}
 
       {step === 'reportWhen' && (
         <>
-          <h1 className="q-title">When did you complain?</h1>
-          <p className="q-help">Roughly is fine. It sets the dates your bank has to keep.</p>
+          <h1 className="q-title">{t('intake.report.title')}</h1>
+          <p className="q-help">{t('intake.report.help')}</p>
           <div className="opts">
             {QUICK_WHEN.map((q) => {
               const value = iso(addDays(today(), -q.days))
               return (
                 <Opt
                   key={q.days}
-                  title={q.label}
+                  title={t(q.key)}
                   sub={fmtShort(toDate(value))}
                   selected={!picking && f.reportDate === value}
                   onClick={() => goNext('reportWhen', { reportDate: value })}
@@ -383,16 +391,16 @@ export default function Intake({ onSave, onCancel, initial }) {
           </div>
           {!picking ? (
             <button type="button" className="btn btn-block btn-quiet" onClick={() => setPicking(true)}>
-              Pick the exact date
+              {t('intake.when.exact')}
             </button>
           ) : (
             <div className="date-pick">
               <label className="field">
-                <span className="label-text">Date you complained</span>
+                <span className="label-text">{t('intake.report.label')}</span>
                 <input type="date" value={draft} max={iso(today())} onChange={(e) => setDraft(e.target.value)} />
               </label>
               <button type="button" className="btn btn-primary btn-block" onClick={() => goNext('reportWhen', { reportDate: draft })}>
-                Use this date
+                {t('intake.when.use')}
               </button>
             </div>
           )}

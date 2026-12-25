@@ -1,5 +1,6 @@
 import { buildPlan } from '../engine/plan.js'
 import { diffDays, fmt, inr, toDate, today } from '../engine/dates.js'
+import { useT } from '../i18n/index.js'
 
 function nextDeadline(plan, progress) {
   const open = plan.steps
@@ -10,16 +11,17 @@ function nextDeadline(plan, progress) {
 }
 
 export default function Saved({ cases, onOpen, onNew, onSeed }) {
+  const { t } = useT()
   return (
     <div className="screen">
-      <h1 className="q-title">Your cases</h1>
-      <p className="q-help">Saved on this device only. Nothing here is sent anywhere.</p>
+      <h1 className="q-title">{t('saved.title')}</h1>
+      <p className="q-help">{t('saved.help')}</p>
 
       {cases.length === 0 ? (
         <div className="empty">
-          <p>No cases yet.</p>
+          <p>{t('saved.empty')}</p>
           <button type="button" className="btn btn-primary btn-block" onClick={onNew}>
-            Start a new case
+            {t('saved.new')}
           </button>
         </div>
       ) : (
@@ -29,32 +31,35 @@ export default function Saved({ cases, onOpen, onNew, onSeed }) {
             const next = nextDeadline(plan, c.progress)
             return (
               <button key={c.id} type="button" className="casecard" onClick={() => onOpen(c.id)}>
-                <span className="case-title">{c.label || plan.meta.title}</span>
+                <span className="case-title">
+                  {t(`sit.${c.facts.situation}.title`, null, plan.meta.title)}
+                </span>
                 <span className="case-meta">
-                  {inr(c.facts.amount)} · {c.facts.txnDate ? fmt(toDate(c.facts.txnDate)) : 'date not set'}
-                  {c.sample ? ' · example' : ''}
+                  {inr(c.facts.amount)} ·{' '}
+                  {c.facts.txnDate ? fmt(toDate(c.facts.txnDate)) : t('saved.dateNotSet')}
+                  {c.sample ? ` · ${t('saved.example')}` : ''}
                 </span>
                 <span className="case-next">
                   {next
                     ? next.d < 0
-                      ? `${Math.abs(next.d)} days late: ${next.title}`
+                      ? t('saved.daysLate', { n: Math.abs(next.d), title: t(next.k, next.p, next.title) })
                       : next.d === 0
-                      ? `Due today: ${next.title}`
-                      : `${next.d} days left: ${next.title}`
-                    : 'Nothing open'}
+                      ? t('saved.dueToday', { title: t(next.k, next.p, next.title) })
+                      : t('saved.daysLeft', { n: next.d, title: t(next.k, next.p, next.title) })
+                    : t('saved.nothingOpen')}
                 </span>
               </button>
             )
           })}
           <button type="button" className="btn btn-primary btn-block" onClick={onNew}>
-            Start a new case
+            {t('saved.new')}
           </button>
         </div>
       )}
 
       {cases.length === 0 && (
         <button type="button" className="btn btn-block btn-quiet" onClick={onSeed}>
-          Open three example cases
+          {t('saved.examples')}
         </button>
       )}
     </div>
